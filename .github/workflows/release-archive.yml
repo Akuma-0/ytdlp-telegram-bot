@@ -1,0 +1,92 @@
+name: Build & Release Deploy Archive
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-archive-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Package deployment archive
+        run: |
+          ARCHIVE_PATH="${{ runner.temp }}/ytdlp-bot-deploy.tar.gz"
+          tar \
+            --exclude=.git \
+            --exclude=.github \
+            --exclude=venv \
+            --exclude=.venv \
+            --exclude=__pycache__ \
+            --exclude=.pytest_cache \
+            --exclude=.env \
+            --exclude=cookies.txt \
+            --exclude="*.session*" \
+            --exclude="*.gz" \
+            --exclude="downloads/*" \
+            -czf "$ARCHIVE_PATH" .
+          mv "$ARCHIVE_PATH" ./ytdlp-bot-deploy.tar.gz
+          tar -tzf ytdlp-bot-deploy.tar.gz
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ytdlp-bot-deploy
+          path: ytdlp-bot-deploy.tar.gz
+          retention-days: 30
+
+      - name: Publish GitHub Release asset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+              gh release upload "${GITHUB_REF_NAME}" ytdlp-bot-deploy.tar.gz --clobber
+            else
+              gh release create "${GITHUB_REF_NAME}" ytdlp-bot-deploy.tar.gz --generate-notes
+            fi
+          else
+            SHORT_SHA="${GITHUB_SHA::7}"
+            if gh release view latest >/dev/null 2>&1; then
+              gh release edit latest \
+                --title "Latest Deploy Archive" \
+                --notes "Auto-built deployment archive from commit \`${SHORT_SHA}\`." \
+                --target main \
+                --latest
+              gh release upload latest ytdlp-bot-deploy.tar.gz --clobber
+            else
+              gh release create latest ytdlp-bot-deploy.tar.gz \
+                --title "Latest Deploy Archive" \
+                --notes "Auto-built deployment archive from commit \`${SHORT_SHA}\`." \
+                --target main \
+                --latest
+            fi
+          fi

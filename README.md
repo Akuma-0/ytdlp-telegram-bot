@@ -159,13 +159,21 @@ Step-by-step guides are included for both major Always Free tiers:
 
 ### Packaging a Deployment Archive (`.tar.gz`)
 
-If you prefer uploading a single compressed archive to your VM instead of cloning from Git, run from the project root (works on Linux, macOS, and Windows PowerShell):
+Every push to `main` (or `v*` tag) automatically runs tests via [`.github/workflows/release-archive.yml`](.github/workflows/release-archive.yml), builds `ytdlp-bot-deploy.tar.gz`, and publishes it to **GitHub Releases** (and as a workflow artifact).
+
+To download and extract the latest auto-built archive directly on your VM:
 
 ```bash
-tar --exclude=.git --exclude=venv --exclude=.venv --exclude=__pycache__ --exclude=.pytest_cache --exclude=.env --exclude=cookies.txt --exclude="*.session*" --exclude="*.gz" --exclude="downloads/*" -czf ytdlp-bot-deploy.tar.gz .
+mkdir -p ~/ytdlp-bot && curl -fsSL https://github.com/Akuma-0/ytdlp-telegram-bot/releases/latest/download/ytdlp-bot-deploy.tar.gz | tar -xzf - -C ~/ytdlp-bot
 ```
 
-After copying the archive to the VM (e.g., via `scp`), extract it and run the setup script:
+Or, to build the archive locally from the project root (works on Linux, macOS, and Windows PowerShell):
+
+```bash
+tar --exclude=.git --exclude=.github --exclude=venv --exclude=.venv --exclude=__pycache__ --exclude=.pytest_cache --exclude=.env --exclude=cookies.txt --exclude="*.session*" --exclude="*.gz" --exclude="downloads/*" -czf ytdlp-bot-deploy.tar.gz .
+```
+
+After copying a local archive to the VM (e.g., via `scp`), extract it:
 
 ```bash
 mkdir -p ~/ytdlp-bot && tar -xzf ytdlp-bot-deploy.tar.gz -C ~/ytdlp-bot
@@ -179,6 +187,9 @@ mkdir -p ~/ytdlp-bot && tar -xzf ytdlp-bot-deploy.tar.gz -C ~/ytdlp-bot
 
 ```text
 .
+├── .github/
+│   └── workflows/
+│       └── release-archive.yml  # CI tests, .tar.gz packaging & GitHub Release publishing
 ├── bot.py                  # Application entrypoint, single-user filters, polling & shutdown cleanup
 ├── config.py               # Environment loading, path resolution, limits & timeouts
 ├── handlers.py             # /start, /help, /cancel, URL inspection, keyboards & upload flow
