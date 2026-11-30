@@ -96,7 +96,11 @@ async def _terminate_process_tree(proc: asyncio.subprocess.Process) -> None:
                     proc.kill()
         else:
             try:
-                os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+                pgid = os.getpgid(proc.pid)
+                if pgid != os.getpgid(0):
+                    os.killpg(pgid, signal.SIGKILL)
+                else:
+                    proc.kill()
             except (ProcessLookupError, PermissionError, OSError):
                 with contextlib.suppress(ProcessLookupError):
                     proc.kill()

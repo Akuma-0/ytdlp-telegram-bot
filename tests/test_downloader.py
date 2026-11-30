@@ -288,12 +288,16 @@ class SubprocessCancellationTests(unittest.IsolatedAsyncioTestCase):
         async def _spawn_sleeper(*args, **kwargs):
             if args and args[0] == "taskkill":
                 return await real_create(*args, **kwargs)
+            forwarded = {
+                k: v
+                for k, v in kwargs.items()
+                if k in ("stdout", "stderr", "start_new_session")
+            }
             proc = await real_create(
                 sys.executable,
                 "-c",
                 "import time; time.sleep(30)",
-                stdout=kwargs.get("stdout"),
-                stderr=kwargs.get("stderr"),
+                **forwarded,
             )
             started_procs.append(proc)
             return proc
