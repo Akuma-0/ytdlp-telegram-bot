@@ -1,0 +1,4 @@
+aiogram>=3.15.0
+yt-dlp[default,curl-cffi]
+python-dotenv
+telethon>=1.36.0
